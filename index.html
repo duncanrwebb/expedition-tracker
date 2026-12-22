@@ -646,6 +646,19 @@ if (typeof TRIP === "undefined") {
   throw new Error("TRIP config missing");
 }
 
+/* A trip file can come from a client, so no link in it may run code. Any value
+   that would act as a script when tapped is emptied here, once, before anything
+   is drawn — which covers every link, including ones added later. Browsers
+   ignore spaces and control characters inside "javascript:", so this does too.
+   trip-checks.js refuses such a file before it is published. */
+(function clean(o){
+  Object.keys(o).forEach(k => {
+    const v = o[k];
+    if (v && typeof v === "object") clean(v);
+    else if (typeof v === "string" && /^(javascript|vbscript):/i.test(v.replace(/[\u0000-\u0020]+/g, ""))) o[k] = "";
+  });
+})(TRIP);
+
 /* Unmistakable marker when viewing an unpublished draft, so a preview is never
    mistaken for what everyone else can see. */
 if (window.__PREVIEW__) {
@@ -928,6 +941,16 @@ function tok(s){
 }
 // Tokenised *and* HTML-escaped, for anything a user could have typed.
 const tokEsc = s => esc(tok(s));
+/* The same, for the few fields written with deliberate markup (Before you go,
+   the colour story, the demo's stops). Everything is escaped, then only bold,
+   italic, line breaks, web links and characters such as &ndash; are let back
+   in — without any other attribute, so nothing in them can run. */
+const rich = s => tokEsc(s)
+  .replace(/&lt;(\/?)(b|strong|i|em)&gt;/gi, "<$1$2>")
+  .replace(/&lt;br\s*\/?&gt;/gi, "<br>")
+  .replace(/&lt;a\s+href=&quot;(https?:\/\/[^\s<>]*?)&quot;.*?&gt;/gi, '<a href="$1" target="_blank" rel="noreferrer">')
+  .replace(/&lt;\/a&gt;/gi, "</a>")
+  .replace(/&amp;(#\d{1,6}|#x[0-9a-f]{1,5}|[a-z]{2,10});/gi, "&$1;");
 
 /* --- Home-screen icon -------------------------------------------------------
    Auto-built, not authored: nobody has to source or design app art per trip.
@@ -1556,9 +1579,8 @@ function destTodayOf(d){
 (function(){
   const el = $("themeStory"), t = TRIP.theme || {};
   if (!t.story){ el.style.display = "none"; return; }
-  // story may contain deliberate markup (<i>…</i>) written by the trip author,
-  // so it's tokenised but not escaped — it's config, not user input.
-  el.innerHTML = `<h4>🎨 Why these colours?</h4><p class="placeholder">${tok(t.story)}</p>`;
+  // The story may contain deliberate markup (<i>…</i>), so rich(), not tokEsc().
+  el.innerHTML = `<h4>🎨 Why these colours?</h4><p class="placeholder">${rich(t.story)}</p>`;
 })();
 
 /* --- Itinerary ------------------------------------------------------------ */
@@ -2769,7 +2791,7 @@ if (map && typeof ResizeObserver !== "undefined"){
     if (status !== "before" || !Array.isArray(items) || !items.length) return "";
     return `<div class="info-card"><h4>✅ Before you go</h4>
       <ul style="margin:0 0 4px;padding-left:20px;font-size:calc(15px * var(--fs));line-height:1.7;color:var(--text-body)">
-      ${items.map(i => `<li>${tok(i)}</li>`).join("")}</ul>
+      ${items.map(i => `<li>${rich(i)}</li>`).join("")}</ul>
       ${TRIP.beforeYouGoNote?`<p class="placeholder" style="margin-top:8px">${tokEsc(TRIP.beforeYouGoNote)}</p>`:""}</div>`;
   }
 
@@ -3421,8 +3443,8 @@ if ("serviceWorker" in navigator) {
     return '<div class="row story">' +
       '<button type="button" class="nav" id="demoPrev" aria-label="Previous stop"' +
         (b === 1 ? " disabled" : "") + ">◀</button>" +
-      '<span class="beat"><b>' + b + " of " + story.length + " · " + s.label + "</b>" +
-        (s.note ? "<small>" + s.note + "</small>" : "") + "</span>" +
+      '<span class="beat"><b>' + b + " of " + story.length + " · " + rich(s.label) + "</b>" +
+        (s.note ? "<small>" + rich(s.note) + "</small>" : "") + "</span>" +
       '<span class="dots">' + story.map(function(x, i){
         return '<button type="button" data-beat="' + (i+1) + '"' +
                (i+1 === b ? ' aria-current="true"' : "") +
@@ -3533,8 +3555,8 @@ if ("serviceWorker" in navigator) {
     sheet.id = "demoSheet";
     sheet.innerHTML =
       '<div class="card" role="dialog" aria-modal="true" aria-label="Operator edit">' +
-        "<h3>" + u.label + "</h3>" +
-        "<p>" + u.blurb + "</p>" +
+        "<h3>" + rich(u.label) + "</h3>" +
+        "<p>" + rich(u.blurb) + "</p>" +
         '<div class="file">trip-config.js</div>' +
         "<pre>" + (u.diff || []).map(function(l){
           var cls  = l.type === "add" ? "add" : l.type === "del" ? "del" : "";
