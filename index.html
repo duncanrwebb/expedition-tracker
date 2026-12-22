@@ -116,6 +116,11 @@
     font-size:calc(16px * var(--fs)); text-align:left; }
   .more-sheet .tab-btn .t-ico { padding:6px; }
   .more-sheet .tab-btn .t-lbl { white-space:normal; }
+  /* A phone held sideways: one column was taller than the space, and the last
+     section (Messages) was cut off with nothing to say the list scrolled. */
+  @media (max-height:480px) {
+    .more-sheet:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; max-width:560px; max-height:calc(100vh - var(--tabbar-h, 70px) - 16px); }
+  }
   .tab-panel { display:none; }
   .tab-panel.active { display:block; }
 
