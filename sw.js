@@ -17,7 +17,7 @@
    - Live data (weather, flight status) is never cached. Stale weather shown as
      current is worse than no weather.
 */
-const CACHE = "expedition-v2-33";
+const CACHE = "expedition-v2-34";
 // The trip's own map, saved by the "Save map for offline" button. Kept apart
 // from CACHE so an app update does not throw away tens of MB someone chose to
 // download on wifi.
@@ -170,7 +170,10 @@ function networkFirst(e, req){
     fromNet.then(res => {
       noNetworkUntil = 0;                                // it answered: the network is back
       // A 401 on the page itself goes through, so the password prompt appears.
-      if (res.ok || (req.mode === "navigate" && res.status === 401)) return done(res);
+      // So does a redirect: on a sign-in site that is a lapsed sign-in being
+      // sent to sign in again. It used to be answered with the saved copy, so
+      // the guest was never asked and stayed on an old trip without knowing.
+      if (res.ok || (req.mode === "navigate" && (res.status === 401 || res.type === "opaqueredirect"))) return done(res);
       return fromCache().then(hit => done(hit || res));
     }, () => {
       noNetworkUntil = Date.now() + NO_NETWORK_MS;
