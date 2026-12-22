@@ -17,7 +17,7 @@
    - Live data (weather, flight status) is never cached. Stale weather shown as
      current is worse than no weather.
 */
-const CACHE = "expedition-v2-32";
+const CACHE = "expedition-v2-33";
 // The trip's own map, saved by the "Save map for offline" button. Kept apart
 // from CACHE so an app update does not throw away tens of MB someone chose to
 // download on wifi.
@@ -28,6 +28,13 @@ const SHELL = ["./", "./index.html", "./trip-config.js", "./icon-art.js", "./tri
   // file only cached as it was used went when the app updated — that is how a
   // saved map went unused in airplane mode.
   "./offline-map.json", "./calendar.json",
+  // The list of the trip's own photos: without it there is no Media tab.
+  "./gallery/gallery.json",
+  // The map library. Without it there is no Map tab: it used to be saved only
+  // the second time the app was opened, so opening it once and losing signal
+  // — on a new phone, or after any update — left the map out.
+  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   // Draws the trip's own map offline (see "The map, offline" in index.html).
   "https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"];
 
@@ -42,10 +49,26 @@ self.addEventListener("install", e => {
   );
 });
 
+/* An update keeps the pictures already on the phone. It used to throw them
+   away with the old cache, so until each was looked at again with signal the
+   day photos and gallery were blank offline. Only pictures, fonts and the like
+   from other sites, and the trip's own gallery: never the trip's other files,
+   so a ticket taken off a finished trip does not live on here. */
+const keepOnUpdate = u => u.origin !== self.location.origin || u.pathname.includes("/gallery/");
+async function carryOver(old){
+  const from = await caches.open(old), to = await caches.open(CACHE);
+  for (const req of await from.keys()) {
+    if (!keepOnUpdate(new URL(req.url)) || await to.match(req)) continue;
+    const res = await from.match(req);
+    if (res) await to.put(req, res);
+  }
+}
+
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== MAP_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== MAP_CACHE)
+        .map(k => carryOver(k).catch(() => {}).then(() => caches.delete(k)))))
       .then(() => self.clients.claim())
   );
 });
