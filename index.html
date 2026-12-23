@@ -4,10 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Expedition Log</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="stylesheet" href="vendor/fonts-1/fonts.css" />
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.min.css" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
-
   /* Every colour below comes from the trip config's `theme` block, injected as
      custom properties at startup. Nothing here is trip-specific — swap the
      config and the whole app re-skins. */
@@ -425,7 +424,7 @@
 <nav class="tabbar" id="tabbar" aria-label="App sections"></nav>
 <div class="more-sheet" id="moreSheet" role="tablist" aria-label="More sections" hidden></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/leaflet-1.9.4/leaflet.min.js"></script>
 <script src="icon-art.js"></script>
 <script src="trip-calendar.js"></script>
 <script>
@@ -1922,7 +1921,7 @@ let map = null, routeBounds = null;
   if (!map) return;
   const host = $("offlineMapCard");
   const MAP_CACHE = "trip-map-v1";
-  const MAP_LIB = "https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js";
+  const MAP_LIB = "vendor/protomaps-leaflet-5.1.0/protomaps-leaflet.js";
   const JSON_URL = new URL(window.TRIP_DIR + "offline-map.json", location.href).href;
   const mb = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB";
   let info = null, urls = [];
