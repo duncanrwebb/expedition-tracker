@@ -11,13 +11,15 @@
      copy after a fix has been published. If the network is slow or absent we
      fall back to the saved copy, which is what makes the app work in the
      jungle / on a plane.
-   - Everything else (map tiles, fonts, photos, Leaflet) is CACHE-FIRST — it
-     never changes, and re-fetching it is wasted signal in exactly the places
-     where signal is scarce.
+   - vendor/ (Leaflet, the map library, the fonts) and everything from other
+     sites (map tiles, photos) is CACHE-FIRST — it never changes, and
+     re-fetching it is wasted signal in exactly the places where signal is
+     scarce. A new version of a vendor file gets a new folder name
+     (scripts/fetch-vendor.js), so a kept copy is never a stale one.
    - Live data (weather, flight status) is never cached. Stale weather shown as
      current is worse than no weather.
 */
-const CACHE = "expedition-v2-34";
+const CACHE = "expedition-v2-35";
 // The trip's own map, saved by the "Save map for offline" button. Kept apart
 // from CACHE so an app update does not throw away tens of MB someone chose to
 // download on wifi.
@@ -33,10 +35,13 @@ const SHELL = ["./", "./index.html", "./trip-config.js", "./icon-art.js", "./tri
   // The map library. Without it there is no Map tab: it used to be saved only
   // the second time the app was opened, so opening it once and losing signal
   // — on a new phone, or after any update — left the map out.
-  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
+  "./vendor/leaflet-1.9.4/leaflet.min.js",
+  "./vendor/leaflet-1.9.4/leaflet.min.css",
   // Draws the trip's own map offline (see "The map, offline" in index.html).
-  "https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"];
+  "./vendor/protomaps-leaflet-5.1.0/protomaps-leaflet.js",
+  // The fonts, in the alphabet the app is written in; others as they are used.
+  "./vendor/fonts-1/fonts.css", "./vendor/fonts-1/fraunces-latin.woff2",
+  "./vendor/fonts-1/inter-latin.woff2", "./vendor/fonts-1/jetbrainsmono-latin.woff2"];
 
 self.addEventListener("install", e => {
   // Individual failures shouldn't abort the whole install. A published site
@@ -51,10 +56,12 @@ self.addEventListener("install", e => {
 
 /* An update keeps the pictures already on the phone. It used to throw them
    away with the old cache, so until each was looked at again with signal the
-   day photos and gallery were blank offline. Only pictures, fonts and the like
-   from other sites, and the trip's own gallery: never the trip's other files,
+   day photos and gallery were blank offline. Only pictures and the like from
+   other sites, and the trip's own gallery: never the trip's other files,
    so a ticket taken off a finished trip does not live on here. */
-const keepOnUpdate = u => u.origin !== self.location.origin || u.pathname.includes("/gallery/");
+// Leaflet and the fonts came from these until v2-35; vendor/ has them now.
+const OLD_CDNS = ["cdnjs.cloudflare.com", "cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
+const keepOnUpdate = u => u.origin !== self.location.origin ? !OLD_CDNS.includes(u.hostname) : u.pathname.includes("/gallery/");
 async function carryOver(old){
   const from = await caches.open(old), to = await caches.open(CACHE);
   for (const req of await from.keys()) {
@@ -91,7 +98,7 @@ self.addEventListener("fetch", e => {
      config, and every file in the trip folder — a ticket PDF, icon-art.js.
      Only the page and config used to be; the rest were cache-first, so a
      re-issued ticket with the same name never reached a phone that already had
-     the old one. Cross-origin assets (tiles, fonts, photos, Leaflet) stay
+     the old one. vendor/ and cross-origin assets (tiles, photos) stay
      cache-first below: they never change, and signal is scarce. */
   // The trip's own map is read in pieces (Range requests). Saved, the pieces
   // come from the copy on the phone; not saved, straight from the network.
@@ -105,16 +112,19 @@ self.addEventListener("fetch", e => {
     return;
   }
 
-  if (url.origin === self.location.origin) {
+  const own = url.origin === self.location.origin;
+  if (own && !url.pathname.includes("/vendor/")) {
     e.respondWith(networkFirst(e, req));
     return;
   }
 
   e.respondWith(
     caches.match(req).then(hit => hit || (networkLooksDown() ? Response.error() : fetch(req).then(res => {
-      // Opaque cross-origin responses (tiles, fonts) are still worth caching —
-      // they're what makes the map usable offline.
-      if (res && (res.ok || res.type === "opaque")) {
+      // Opaque cross-origin responses (tiles, photos) are still worth caching —
+      // they're what makes the map usable offline. Not for our own files: there
+      // it would be a lapsed sign-in's redirect, kept for good as if it were
+      // the map library.
+      if (res && (own ? res.type === "basic" && res.ok && !res.redirected : res.ok || res.type === "opaque")) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(()=>{});
       }
